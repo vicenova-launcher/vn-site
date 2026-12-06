@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>ViceNova</title>
+  <style>
+    :root { --bg:#0d0f14; --card:#181c25; --line:#2a3040; --fg:#eceef4; --muted:#8c93a6; --pink:#ff3d9a; --violet:#8b5cf6; --bad:#f87171; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: var(--bg); color: var(--fg); font-family: system-ui, sans-serif; }
+    body { display: grid; place-items: center; min-height: 100%; }
+    body::before {
+      content: ""; position: fixed; inset: 0; pointer-events: none;
+      background: radial-gradient(ellipse 70% 50% at 50% -10%, rgba(255,61,154,.16), transparent 55%),
+                  radial-gradient(ellipse 50% 40% at 100% 100%, rgba(139,92,246,.12), transparent 55%);
+    }
+    .box {
+      position: relative; width: min(420px, calc(100% - 40px));
+      background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 36px 28px 28px;
+    }
+    .logo {
+      width: 36px; height: 36px; border-radius: 10px; margin: 0 auto 16px;
+      background: linear-gradient(135deg, var(--pink), var(--violet));
+      display: grid; place-items: center; font-weight: 700;
+    }
+    h1 { text-align: center; font-size: 22px; letter-spacing: .12em; margin-bottom: 22px; }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+    input[type=password] {
+      width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line);
+      background: #10131a; color: var(--fg); font-size: 16px; outline: none;
+    }
+    input[type=password]:focus { border-color: #8b5cf6; }
+    button {
+      width: 100%; margin-top: 14px; padding: 12px 16px; border: 0; border-radius: 999px;
+      background: linear-gradient(135deg, var(--pink), var(--violet)); color: #fff;
+      font-weight: 600; font-size: 15px; cursor: pointer;
+    }
+    button[disabled] { opacity: .6; cursor: wait; }
+    .err { min-height: 1.4em; margin-top: 12px; font-size: 13px; color: var(--bad); text-align: center; }
+    iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg); }
+  </style>
+</head>
+<body>
+  <form class="box" id="gate" autocomplete="off">
+    <div class="logo">V</div>
+    <h1>VICENOVA</h1>
+    <label for="pw">Contraseña</label>
+    <input id="pw" type="password" autocomplete="current-password" autofocus>
+    <button type="submit" id="go">Entrar</button>
+    <p class="err" id="err"></p>
+  </form>
+  <script>
+  const TEXT_DECODER = new TextDecoder();
+  async function deriveKey(password, salt, iterations) {
+    const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey(
+      { name: "PBKDF2", salt, iterations, hash: "SHA-256" },
+      material,
+      { name: "AES-GCM", length: 256 },
+      false,
+      ["decrypt"]
+    );
+  }
+  function parseBlob(buf) {
+    const u8 = new Uint8Array(buf);
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    const magic = TEXT_DECODER.decode(u8.slice(0, 4));
+    if (magic !== "VN01") throw new Error("formato");
+    const iterations = dv.getUint32(4);
+    const saltLen = dv.getUint16(8);
+    const salt = u8.slice(10, 10 + saltLen);
+    let off = 10 + saltLen;
+    const ivLen = dv.getUint16(off);
+    const iv = u8.slice(off + 2, off + 2 + ivLen);
+    const ct = u8.slice(off + 2 + ivLen);
+    return { iterations, salt, iv, ct };
+  }
+  async function decryptBin(url, password) {
+    const buf = await fetch(url, { cache: "no-store" }).then(r => {
+      if (!r.ok) throw new Error("archivo");
+      return r.arrayBuffer();
+    });
+    const { iterations, salt, iv, ct } = parseBlob(buf);
+    const key = await deriveKey(password, salt, iterations);
+    return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct));
+  }
+  function saveBlob(bytes, filename, type) {
+    const blob = new Blob([bytes], { type });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  function hookDownloads(doc, password) {
+    const handler = async (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      try {
+        const bytes = await decryptBin("launcher.bin", password);
+        saveBlob(bytes, "ViceNova-v1.3.1.zip", "application/zip");
+      } catch (e) {
+        alert("No se pudo descargar.");
+      }
+    };
+    doc.querySelectorAll("[data-vn-download]").forEach((el) => {
+      el.addEventListener("click", handler);
+    });
+  }
+  const form = document.getElementById("gate");
+  const err = document.getElementById("err");
+  const go = document.getElementById("go");
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const password = document.getElementById("pw").value;
+    err.textContent = "";
+    go.disabled = true;
+    try {
+      const bytes = await decryptBin("site.bin", password);
+      const html = TEXT_DECODER.decode(bytes);
+      form.remove();
+      const frame = document.createElement("iframe");
+      frame.setAttribute("title", "ViceNova");
+      document.body.style.display = "block";
+      document.body.appendChild(frame);
+      frame.srcdoc = html;
+      frame.addEventListener("load", () => hookDownloads(frame.contentDocument, password));
+    } catch (e) {
+      err.textContent = "No se pudo abrir.";
+      go.disabled = false;
+    }
+  });
+  </script>
+</body>
+</html>
