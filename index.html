@@ -5,52 +5,386 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <title>ViceNova</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
   <style>
-    :root { --bg:#0d0f14; --card:#181c25; --line:#2a3040; --fg:#eceef4; --muted:#8c93a6; --pink:#ff3d9a; --violet:#8b5cf6; --bad:#f87171; }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { height: 100%; background: var(--bg); color: var(--fg); font-family: system-ui, sans-serif; }
-    body { display: grid; place-items: center; min-height: 100%; }
-    body::before {
-      content: ""; position: fixed; inset: 0; pointer-events: none;
-      background: radial-gradient(ellipse 70% 50% at 50% -10%, rgba(255,61,154,.16), transparent 55%),
-                  radial-gradient(ellipse 50% 40% at 100% 100%, rgba(139,92,246,.12), transparent 55%);
-    }
-    .box {
-      position: relative; width: min(420px, calc(100% - 40px));
-      background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 36px 28px 28px;
-    }
-    .logo {
-      width: 36px; height: 36px; border-radius: 10px; margin: 0 auto 16px;
-      background: linear-gradient(135deg, var(--pink), var(--violet));
-      display: grid; place-items: center; font-weight: 700;
-    }
-    h1 { text-align: center; font-size: 22px; letter-spacing: .12em; margin-bottom: 22px; }
-    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
-    input[type=password] {
-      width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line);
-      background: #10131a; color: var(--fg); font-size: 16px; outline: none;
-    }
-    input[type=password]:focus { border-color: #8b5cf6; }
-    button {
-      width: 100%; margin-top: 14px; padding: 12px 16px; border: 0; border-radius: 999px;
-      background: linear-gradient(135deg, var(--pink), var(--violet)); color: #fff;
-      font-weight: 600; font-size: 15px; cursor: pointer;
-    }
-    button[disabled] { opacity: .6; cursor: wait; }
-    .err { min-height: 1.4em; margin-top: 12px; font-size: 13px; color: var(--bad); text-align: center; }
-    iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg); }
+:root {
+  --bg: #07070b;
+  --surf: #11121a;
+  --surf2: #181925;
+  --text: #e8e8f0;
+  --muted: #8b8c9a;
+  --line: rgba(255,255,255,.08);
+  --mag: #ff2fd6;
+  --cyan: #22e4ff;
+  --violet: #8b5cf6;
+  --mx: 50%;
+  --my: 50%;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--bg); color: var(--text); }
+html { scroll-behavior: auto; }
+body {
+  font-family: Inter, system-ui, sans-serif;
+  font-size: clamp(15px, 1.1vw, 17px);
+  line-height: 1.6;
+  min-height: 100%;
+  overflow-x: hidden;
+}
+body.has-cursor, body.has-cursor * { cursor: none !important; }
+a { color: var(--cyan); text-decoration: none; }
+code, .mono { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: .92em; }
+#bg, #fx, .bg-fallback {
+  position: fixed; inset: 0; width: 100%; height: 100%;
+  pointer-events: none; z-index: 0;
+}
+.bg-fallback {
+  z-index: -1;
+  background: linear-gradient(125deg, #07070b 0%, #1a0a1c 35%, #07141a 65%, #07070b 100%);
+  background-size: 280% 280%;
+  animation: bgshift 18s ease infinite;
+}
+@keyframes bgshift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+#fx { z-index: 1; }
+.grain {
+  position: fixed; inset: 0; z-index: 80; pointer-events: none;
+  width: 100%; height: 100%; opacity: .055; mix-blend-mode: overlay;
+}
+.content { position: relative; z-index: 2; }
+.cur-dot, .cur-ring {
+  position: fixed; top: 0; left: 0; pointer-events: none; z-index: 100;
+  border-radius: 50%; transform: translate(-50%,-50%);
+  display: none;
+}
+body.has-cursor .cur-dot, body.has-cursor .cur-ring { display: block; }
+.cur-dot {
+  width: 6px; height: 6px; background: #fff;
+  box-shadow: 0 0 10px #fff, 0 0 18px var(--cyan);
+}
+.cur-ring {
+  width: 36px; height: 36px; border: 1px solid rgba(255,255,255,.7);
+  box-shadow: 0 0 16px rgba(255,47,214,.35);
+  transition: width .25s, height .25s, border-color .25s;
+}
+body.cur-hover .cur-ring { width: 56px; height: 56px; border-color: var(--cyan); }
+@property --angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+.glow-border { position: relative; isolation: isolate; }
+.glow-border::before {
+  content: "";
+  position: absolute; inset: 0; padding: 1px; border-radius: inherit;
+  background: conic-gradient(from var(--angle), #ff2fd6, #22e4ff, #8b5cf6, #ff2fd6);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+          mask-composite: exclude;
+  animation: angspin 6s linear infinite;
+  pointer-events: none;
+}
+@keyframes angspin { to { --angle: 360deg; } }
+.glass {
+  background: rgba(17,18,26,.58);
+  backdrop-filter: blur(22px) saturate(1.35);
+  -webkit-backdrop-filter: blur(22px) saturate(1.35);
+  border: 1px solid var(--line);
+}
+.neon {
+  text-shadow:
+    0 0 8px rgba(255,47,214,.85),
+    0 0 22px rgba(255,47,214,.45),
+    0 0 48px rgba(34,228,255,.22);
+}
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border: 0; border-radius: 999px; padding: 13px 22px;
+  font-family: "Space Grotesk", Inter, sans-serif;
+  font-weight: 600; font-size: 15px; color: #fff; text-decoration: none;
+  cursor: pointer; position: relative;
+  transition: transform .2s, box-shadow .2s, filter .2s;
+  will-change: transform;
+}
+.btn-grad {
+  background: linear-gradient(135deg, var(--mag), var(--violet) 55%, var(--cyan));
+  box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 0 22px rgba(255,47,214,.35), 0 0 40px rgba(34,228,255,.15);
+}
+.btn-grad:hover { filter: brightness(1.08); }
+.btn-ghost {
+  background: rgba(255,255,255,.04);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text);
+}
+.btn[disabled] { opacity: .6; cursor: wait; }
+@media (prefers-reduced-motion: reduce) {
+  .bg-fallback, .glow-border::before, .marquee-track { animation: none !important; }
+}
+
+body.lock {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  font-family: Inter, system-ui, sans-serif;
+}
+.box {
+  position: relative;
+  width: min(440px, calc(100% - 40px));
+  border-radius: 24px;
+  padding: 40px 30px 30px;
+  box-shadow: 0 20px 60px rgba(0,0,0,.45), 0 0 40px rgba(255,47,214,.12);
+}
+.logo {
+  width: 52px; height: 52px; border-radius: 14px; margin: 0 auto 18px;
+  display: grid; place-items: center;
+  background: linear-gradient(135deg, #ff2fd6, #8b5cf6 55%, #22e4ff);
+  font-family: Syne, "Space Grotesk", sans-serif;
+  font-weight: 800; font-size: 22px; color: #fff;
+  filter: drop-shadow(0 0 16px rgba(255,47,214,.55));
+}
+h1 {
+  font-family: Syne, "Space Grotesk", sans-serif;
+  font-weight: 800; letter-spacing: .14em; text-align: center;
+  font-size: clamp(1.6rem, 4vw, 2.1rem);
+  text-transform: uppercase; margin-bottom: 26px;
+}
+label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 8px; letter-spacing: .04em; }
+input[type=password] {
+  width: 100%; padding: 13px 14px; border-radius: 12px;
+  border: 1px solid var(--line); background: rgba(7,7,11,.7);
+  color: var(--text); font-size: 16px; outline: none;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+}
+input[type=password]:focus {
+  border-color: #22e4ff;
+  box-shadow: 0 0 0 3px rgba(34,228,255,.15), 0 0 24px rgba(255,47,214,.15);
+}
+.box .btn { width: 100%; margin-top: 16px; }
+.err { min-height: 1.4em; margin-top: 14px; font-size: 13px; color: #f87171; text-align: center; }
+
   </style>
 </head>
-<body>
-  <form class="box" id="gate" autocomplete="off">
+<body class="lock">
+  <svg class="grain" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="4" stitchTiles="stitch"/></filter>
+    <rect width="100%" height="100%" filter="url(#grain)"/>
+  </svg>
+  <div class="cur-dot"></div><div class="cur-ring"></div>
+  <div class="bg-fallback"></div>
+  <canvas id="bg"></canvas>
+  <canvas id="fx"></canvas>
+  <form class="box glass glow-border content" id="gate" autocomplete="off">
     <div class="logo">V</div>
-    <h1>VICENOVA</h1>
+    <h1 class="neon">ViceNova</h1>
     <label for="pw">Contraseña</label>
     <input id="pw" type="password" autocomplete="current-password" autofocus>
-    <button type="submit" id="go">Entrar</button>
+    <button type="submit" class="btn btn-grad magnetic" id="go">Entrar</button>
     <p class="err" id="err"></p>
   </form>
   <script>
+(function () {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const coarse = matchMedia("(pointer: coarse)").matches;
+
+  function startShader(canvas) {
+    if (!canvas) return;
+    const gl = canvas.getContext("webgl", { alpha: false, antialias: false, powerPreference: "low-power" });
+    const fallback = document.querySelector(".bg-fallback");
+    if (!gl) {
+      canvas.style.display = "none";
+      if (fallback) fallback.style.zIndex = "0";
+      return;
+    }
+    const vs = "attribute vec2 p;void main(){gl_Position=vec4(p,0,1);}";
+    const fs = [
+      "precision highp float;",
+      "uniform vec2 r;uniform float t;uniform vec2 m;",
+      "float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}",
+      "float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);",
+      "return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}",
+      "float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*noise(p);p*=2.03;a*=.5;}return v;}",
+      "void main(){vec2 u=gl_FragCoord.xy/r;vec2 p=u*2.-1.;p.x*=r.x/max(r.y,1.);",
+      "vec2 mp=m*2.-1.;mp.x*=r.x/max(r.y,1.);",
+      "float n=fbm(p*1.35+t*.08+mp*.22);",
+      "float v=sin(u.x*6.+t)+sin(u.y*8.-t*.7)+sin((u.x+u.y)*5.+t*.5)+n*2.;",
+      "vec3 col=mix(vec3(.027,.027,.043),vec3(1.,.18,.84),.5+.5*sin(v))*.35",
+      "+vec3(.13,.89,1.)*pow(.5+.5*cos(v*1.3),6.)*.25;",
+      "float d=length(p-mp);col+=vec3(1.,.19,.84)*exp(-d*d*6.)*.28;",
+      "col+=vec3(.13,.9,1.)*exp(-dot(p+mp*.4,p+mp*.4)*4.)*.18;",
+      "col=mix(vec3(.027,.027,.043),col,0.92);",
+      "gl_FragColor=vec4(col,1);}"
+    ].join("");
+    function compile(type, src) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) return null;
+      return s;
+    }
+    const vsh = compile(gl.VERTEX_SHADER, vs), fsh = compile(gl.FRAGMENT_SHADER, fs);
+    if (!vsh || !fsh) { canvas.style.display = "none"; return; }
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vsh); gl.attachShader(prog, fsh); gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { canvas.style.display = "none"; return; }
+    gl.useProgram(prog);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, "p");
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const uR = gl.getUniformLocation(prog, "r");
+    const uT = gl.getUniformLocation(prog, "t");
+    const uM = gl.getUniformLocation(prog, "m");
+    let mx = 0.5, my = 0.5, tx = 0.5, ty = 0.5, visible = true;
+    addEventListener("pointermove", (e) => { tx = e.clientX / innerWidth; ty = 1 - e.clientY / innerHeight; }, { passive: true });
+    document.addEventListener("visibilitychange", () => { visible = !document.hidden; if (visible) tick(); });
+    function resize() {
+      const dpr = Math.min(devicePixelRatio || 1, 1.5);
+      const w = innerWidth, h = innerHeight;
+      canvas.width = Math.max(1, Math.floor(w * dpr));
+      canvas.height = Math.max(1, Math.floor(h * dpr));
+      canvas.style.width = w + "px";
+      canvas.style.height = h + "px";
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    }
+    addEventListener("resize", resize, { passive: true });
+    resize();
+    const t0 = performance.now();
+    function tick() {
+      if (!visible) return;
+      mx += (tx - mx) * 0.05;
+      my += (ty - my) * 0.05;
+      const t = reduce ? 0 : (performance.now() - t0) / 1000;
+      gl.uniform2f(uR, canvas.width, canvas.height);
+      gl.uniform1f(uT, t);
+      gl.uniform2f(uM, mx, my);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (!reduce) requestAnimationFrame(tick);
+    }
+    tick();
+  }
+
+  function startParticles(canvas) {
+    if (!canvas || reduce) { if (canvas) canvas.style.display = "none"; return; }
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    let pts = [], w = 0, h = 0, visible = true;
+    function resize() {
+      const dpr = Math.min(devicePixelRatio || 1, 1.5);
+      w = innerWidth; h = innerHeight;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      canvas.style.width = w + "px";
+      canvas.style.height = h + "px";
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const n = Math.max(28, Math.min(56, Math.floor((w * h) / 28000)));
+      pts = Array.from({ length: n }, () => ({
+        x: Math.random() * w, y: Math.random() * h,
+        vx: (Math.random() - 0.5) * 0.35, vy: (Math.random() - 0.5) * 0.35,
+        c: Math.random() > 0.5 ? "34,228,255" : "255,47,214"
+      }));
+    }
+    addEventListener("resize", resize, { passive: true });
+    document.addEventListener("visibilitychange", () => { visible = !document.hidden; if (visible) tick(); });
+    resize();
+    function tick() {
+      if (!visible) return;
+      ctx.clearRect(0, 0, w, h);
+      for (const p of pts) {
+        p.x += p.vx; p.y += p.vy;
+        if (p.x < 0 || p.x > w) p.vx *= -1;
+        if (p.y < 0 || p.y > h) p.vy *= -1;
+      }
+      for (let i = 0; i < pts.length; i++) {
+        for (let j = i + 1; j < pts.length; j++) {
+          const a = pts[i], b = pts[j];
+          const dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy;
+          if (d2 < 140 * 140) {
+            const aop = 0.18 * (1 - Math.sqrt(d2) / 140);
+            ctx.strokeStyle = "rgba(" + a.c + "," + aop.toFixed(3) + ")";
+            ctx.lineWidth = 0.8;
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+          }
+        }
+      }
+      for (const p of pts) {
+        ctx.fillStyle = "rgba(" + p.c + ",0.7)";
+        ctx.beginPath(); ctx.arc(p.x, p.y, 1.4, 0, Math.PI * 2); ctx.fill();
+      }
+      requestAnimationFrame(tick);
+    }
+    tick();
+  }
+
+  function startCursor() {
+    const dot = document.querySelector(".cur-dot");
+    const ring = document.querySelector(".cur-ring");
+    if (!dot || !ring || coarse || reduce) return;
+    document.body.classList.add("has-cursor");
+    let x = innerWidth / 2, y = innerHeight / 2, rx = x, ry = y;
+    addEventListener("pointermove", (e) => {
+      x = e.clientX; y = e.clientY;
+      const t = e.target;
+      const hover = t && t.closest && t.closest("a,button,.btn,.tilt,input");
+      document.body.classList.toggle("cur-hover", !!hover);
+    }, { passive: true });
+    function tick() {
+      rx += (x - rx) * 0.18;
+      ry += (y - ry) * 0.18;
+      dot.style.transform = "translate(" + x + "px," + y + "px) translate(-50%,-50%)";
+      ring.style.transform = "translate(" + rx + "px," + ry + "px) translate(-50%,-50%)";
+      requestAnimationFrame(tick);
+    }
+    tick();
+  }
+
+  function startMagnetic() {
+    if (coarse || reduce) return;
+    document.querySelectorAll(".btn, .magnetic").forEach((el) => {
+      el.addEventListener("pointermove", (e) => {
+        const r = el.getBoundingClientRect();
+        const dx = e.clientX - (r.left + r.width / 2);
+        const dy = e.clientY - (r.top + r.height / 2);
+        el.style.transform = "translate(" + (dx * 0.22) + "px," + (dy * 0.22) + "px)";
+      });
+      el.addEventListener("pointerleave", () => { el.style.transform = ""; });
+    });
+  }
+
+  function startTilt() {
+    if (coarse || reduce) return;
+    document.querySelectorAll(".tilt").forEach((el) => {
+      el.addEventListener("pointermove", (e) => {
+        const r = el.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width;
+        const y = (e.clientY - r.top) / r.height;
+        el.style.setProperty("--mx", (x * 100) + "%");
+        el.style.setProperty("--my", (y * 100) + "%");
+        el.style.transform = "perspective(900px) rotateX(" + ((0.5 - y) * 9) + "deg) rotateY(" + ((x - 0.5) * 11) + "deg)";
+      });
+      el.addEventListener("pointerleave", () => {
+        el.style.transform = "";
+        el.style.setProperty("--mx", "50%");
+        el.style.setProperty("--my", "50%");
+      });
+    });
+  }
+
+  window.VNFx = { startShader, startParticles, startCursor, startMagnetic, startTilt, reduce, coarse };
+})();
+
+
+VNFx.startShader(document.getElementById("bg"));
+VNFx.startParticles(document.getElementById("fx"));
+VNFx.startCursor();
+VNFx.startMagnetic();
+
+(function(){
   const TEXT_DECODER = new TextDecoder();
   async function deriveKey(password, salt, iterations) {
     const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
@@ -65,8 +399,7 @@
   function parseBlob(buf) {
     const u8 = new Uint8Array(buf);
     const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
-    const magic = TEXT_DECODER.decode(u8.slice(0, 4));
-    if (magic !== "VN01") throw new Error("formato");
+    if (TEXT_DECODER.decode(u8.slice(0, 4)) !== "VN01") throw new Error("formato");
     const iterations = dv.getUint32(4);
     const saltLen = dv.getUint16(8);
     const salt = u8.slice(10, 10 + saltLen);
@@ -95,20 +428,45 @@
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
-  function hookDownloads(doc, password) {
-    const handler = async (ev) => {
+  function hookDownloads(password) {
+    const run = async (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
       try {
         const bytes = await decryptBin("launcher.bin", password);
-        saveBlob(bytes, "ViceNova-v1.3.1.zip", "application/zip");
+        saveBlob(bytes, "ViceNova-v1.3.2.zip", "application/zip");
       } catch (e) {
         alert("No se pudo descargar.");
       }
     };
-    doc.querySelectorAll("[data-vn-download]").forEach((el) => {
-      el.addEventListener("click", handler);
+    document.querySelectorAll("[data-vn-download]").forEach((el) => el.addEventListener("click", run));
+  }
+  async function runScript(old) {
+    return new Promise((resolve) => {
+      const s = document.createElement("script");
+      for (const a of old.attributes) {
+        if (a.name === "defer" || a.name === "async") continue;
+        s.setAttribute(a.name, a.value);
+      }
+      if (old.src) {
+        s.onload = () => resolve();
+        s.onerror = () => resolve();
+        old.replaceWith(s);
+      } else {
+        s.textContent = old.textContent;
+        old.replaceWith(s);
+        resolve();
+      }
     });
+  }
+  async function swapDocument(html) {
+    const parsed = new DOMParser().parseFromString(html, "text/html");
+    document.title = parsed.title || "ViceNova";
+    document.documentElement.lang = parsed.documentElement.lang || "es";
+    document.head.replaceWith(document.importNode(parsed.head, true));
+    document.body.replaceWith(document.importNode(parsed.body, true));
+    const scripts = [...document.querySelectorAll("script")];
+    for (const old of scripts) await runScript(old);
   }
   const form = document.getElementById("gate");
   const err = document.getElementById("err");
@@ -121,18 +479,15 @@
     try {
       const bytes = await decryptBin("site.bin", password);
       const html = TEXT_DECODER.decode(bytes);
-      form.remove();
-      const frame = document.createElement("iframe");
-      frame.setAttribute("title", "ViceNova");
-      document.body.style.display = "block";
-      document.body.appendChild(frame);
-      frame.srcdoc = html;
-      frame.addEventListener("load", () => hookDownloads(frame.contentDocument, password));
+      await swapDocument(html);
+      hookDownloads(password);
     } catch (e) {
       err.textContent = "No se pudo abrir.";
       go.disabled = false;
     }
   });
+})();
+
   </script>
 </body>
 </html>
