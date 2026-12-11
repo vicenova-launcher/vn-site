@@ -495,7 +495,7 @@ VNFx.startMagnetic();
       ev.stopPropagation();
       try {
         const bytes = await decryptBin("launcher.bin", password);
-        saveBlob(bytes, "ViceNova-v1.4.5.zip", "application/zip");
+        saveBlob(bytes, "ViceNova-v1.5.0.zip", "application/zip");
       } catch (e) {
         alert("No se pudo descargar.");
       }
